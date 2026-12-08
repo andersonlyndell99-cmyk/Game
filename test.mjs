@@ -48,3 +48,5 @@ for(const [n,c] of Object.entries(categories)){let valid=new Set(c.items.map(x=>
 for(const n of ['Superhero','Monster','Fantasy Creature','Magical Guardian'])assert(categories[n].items.every(x=>!/fairy lights|ceiling|wall clock|wardrobe|projector|chandelier|record station|vinyl listening|storage chest/i.test(x[0])));
 for(const n of ['Gaming Setup','Console Collection','Retro Gaming Lounge']){let seen=[];for(let j=0;j<10;j++){let d=draftDeckFor(n,seen);assert(d[0].every(x=>x.art==='console'));assert.equal(new Set(d.slice(1).map(row=>row[0].art)).size,4);assert(d.every(row=>new Set(row.map(x=>x.art)).size===1));seen.push(...d.flat().map(x=>x.name));}}
 console.log('PASS: editorial category audit, clothing-only outfit pools, fixed five-round fashion plan, category membership across rematches, and nonrepeating gaming round types.');
+
+for(const mode of ['ban','reroll']){let r=newRoom('FASHION','Outfit',player('a','A'),10,mode);r.players.push(player('b','B'));act(r,'a','start');act(r,'a',mode,5);assert(r.draftDeck[0].every(x=>x.art==='shoe'));assert.equal(new Set(r.draftDeck.flat().map(x=>x.name)).size,25);}
