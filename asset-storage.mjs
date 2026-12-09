@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 const prefix='draft-royale-v1/';
 export function createStorage(connection,send=fetch){
- const data=new Map();let loaded=0,pending=null;let config=null;
+ const data=new Map();let loaded=0,pending=null,retryAfter=0,lastError='';let config=null;
  if(connection){
   let url;try{url=new URL(connection.trim().replace(/^CLOUDINARY_URL=/,'').replace(/^['"]|['"]$/g,''));}catch{throw Error('Invalid CLOUDINARY_URL format');}
   if(url.protocol!=='cloudinary:'||!url.username||!url.password||!/^[a-z0-9_-]+$/i.test(url.hostname)||url.pathname&&url.pathname!=='/')throw Error('Invalid CLOUDINARY_URL');
@@ -12,7 +12,7 @@ export function createStorage(connection,send=fetch){
  const endpoint=config?'https://api.cloudinary.com/v1_1/'+config.cloud:'';
  function delivery(k,fmt,version){return 'https://res.cloudinary.com/'+config.cloud+'/image/upload/'+(Number.isSafeInteger(version)&&version>0?'v'+version+'/':'')+k+'.'+fmt;}
  async function refresh(){
-  if(!config||loaded&&Date.now()-loaded<600000)return;if(pending)return pending;
+  if(!config||loaded&&Date.now()-loaded<600000)return;if(pending)return pending;if(Date.now()<retryAfter)throw Error(lastError);
   pending=(async()=>{let cursor='',seen=new Set();let next=new Map();
    do{let query=new URLSearchParams({prefix,max_results:'500'});if(cursor)query.set('next_cursor',cursor);
     const res=await send(endpoint+'/resources/image/upload?'+query,{headers:{Authorization:'Basic '+Buffer.from(config.key+':'+config.secret).toString('base64')},signal:AbortSignal.timeout(30000)});
@@ -24,10 +24,10 @@ export function createStorage(connection,send=fetch){
    if(cursor)throw Error('Cloud index exceeds supported size');
    for(const [k,v] of data)if(v.uploadedAt&&v.uploadedAt>Date.now()-600000)next.set(k,v);
    data.clear();for(const [k,v] of next)data.set(k,v);loaded=Date.now();
-  })();try{await pending;}finally{pending=null;}
+  })();try{await pending;lastError='';}catch(e){lastError=/^Cloud asset index unavailable \(\d{3}\)$/.test(e.message)?e.message:'Cloud asset index request failed';retryAfter=Date.now()+60000;throw Error(lastError);}finally{pending=null;}
  }
- async function list(kind){if(!config)return [];await refresh();return [...data.keys()].filter(k=>k.startsWith(prefix+kind+'/')).map(k=>k.split('/').at(-1));}
- async function get(kind,id){if(!config)return null;await refresh();return data.get(keyOf(kind,id))||null;}
+ async function list(kind){if(!config)return [];try{await refresh();}catch{}return [...data.keys()].filter(k=>k.startsWith(prefix+kind+'/')).map(k=>k.split('/').at(-1));}
+ async function get(kind,id){if(!config)return null;try{await refresh();}catch{}return data.get(keyOf(kind,id))||null;}
  async function put(kind,id,bytes,mime){
   if(!config)return false;const k=keyOf(kind,id);await refresh();if(data.has(k))return true;
   const fields={overwrite:'false',public_id:k,timestamp:String(Math.floor(Date.now()/1000))};
@@ -47,6 +47,7 @@ export function createStorage(connection,send=fetch){
   const bytes=Buffer.from(await res.arrayBuffer());if(bytes.length>5*1024*1024)throw Error('Cloud image exceeds size limit');
   return {bytes,type};
  }
- return {enabled:!!config,list,get,put,read};
+ async function verify(){if(!config)return false;await refresh();return true;}
+ return {enabled:!!config,list,get,put,read,verify,ready:()=>!!config&&!!loaded&&!lastError};
 }
 export const storage=createStorage(process.env.CLOUDINARY_URL||'');
