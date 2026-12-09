@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "paused": true,
+  "paused": false,
   "live": true,
-  "static": true,
+  "static": false,
   "world": "",
   "kind": "all",
   "dailyLiveLimit": 120,
