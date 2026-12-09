@@ -52,3 +52,5 @@ console.log('PASS: editorial category audit, clothing-only outfit pools, fixed f
 for(const mode of ['ban','reroll']){let r=newRoom('FASHION','Outfit',player('a','A'),10,mode);r.players.push(player('b','B'));act(r,'a','start');act(r,'a',mode,5);assert(r.draftDeck[0].every(x=>x.art==='shoe'));assert.equal(new Set(r.draftDeck.flat().map(x=>x.name)).size,25);}
 
 const {catalog,validPNG}=await import('./ai-assets.mjs');assert.equal(catalog.length,60);assert.equal(new Set(catalog.map(x=>x.id)).size,60);assert(!validPNG(Buffer.from('not an image')));assert(html.includes('refreshAiArt'));console.log('PASS: approved gaming artwork catalog, unique image IDs, PNG validation and browser image cache integration.');
+
+assert(html.includes('AI artwork gallery'));assert(html.includes('hydrateAiArt'));assert(html.includes('setInterval(refreshAiArt,5000)'));console.log('PASS: artwork status link and item fallback hydration.');
