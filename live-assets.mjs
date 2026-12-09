@@ -30,13 +30,14 @@ export async function liveRoute(req,res,u,rooms){
  if(req.method==='GET'&&u.pathname==='/api/live/status'){
   if(!r||!r.players.some(p=>p.id===u.searchParams.get('id'))){reply(res,404,{error:'Room unavailable'});return true;}
   const jobs=liveJobs(r),available=[];for(const job of jobs)if(await liveReady(job.id))available.push({signature:job.signature,id:job.id});
-  reply(res,200,{match:r.match,active:Math.max(autoHeartbeat,heartbeat.get(code)||0)>Date.now()-120000,ready:available,pending:jobs.length-available.length});return true;
+  const starter=starters.get(r.customTemplate||r.category);const missingStarter=!!starter&&r.phase!=='lobby'&&!await starterReady(starter.id);reply(res,200,{match:r.match,active:Math.max(autoHeartbeat,heartbeat.get(code)||0)>Date.now()-300000,ready:available,pending:jobs.length-available.length+Number(missingStarter)});return true;
  }
  if(!authorized(req)){reply(res,401,{error:'Worker authentication required'});return true;}
  if(req.method==='GET'&&u.pathname==='/api/live/auto-next'){
   autoHeartbeat=Date.now();
   const active=[...rooms.values()].filter(r=>r.phase!=='lobby'&&r.updated>Date.now()-1800000).sort((a,b)=>b.updated-a.updated).slice(0,20);
   // Interleave rooms by purchase depth; never accept a prompt or arbitrary URL from a player.
+  for(const r of active){const starter=starters.get(r.customTemplate||r.category);if(starter&&!await starterReady(starter.id)){reply(res,200,{code:r.code,match:r.match,job:{...starter,kind:'background'}});return true;}}
   const candidates=active.flatMap(r=>liveJobs(r).map(job=>({job,code:r.code,match:r.match}))).sort((a,b)=>a.job.depth-b.job.depth);
   for(const x of candidates){let j=x.job;if(await liveReady(j.id))continue;
    if(j.previous&&!await liveReady(j.previous))continue;
