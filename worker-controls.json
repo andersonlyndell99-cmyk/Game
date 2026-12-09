@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "paused": false,
+  "paused": true,
   "live": true,
   "static": true,
   "world": "",
