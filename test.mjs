@@ -51,6 +51,8 @@ console.log('PASS: editorial category audit, clothing-only outfit pools, fixed f
 
 for(const mode of ['ban','reroll']){let r=newRoom('FASHION','Outfit',player('a','A'),10,mode);r.players.push(player('b','B'));act(r,'a','start');act(r,'a',mode,5);assert(r.draftDeck[0].every(x=>x.art==='shoe'));assert.equal(new Set(r.draftDeck.flat().map(x=>x.name)).size,25);}
 
-const {catalog,validPNG}=await import('./ai-assets.mjs');assert.equal(catalog.length,60);assert.equal(new Set(catalog.map(x=>x.id)).size,60);assert(!validPNG(Buffer.from('not an image')));assert(html.includes('refreshAiArt'));console.log('PASS: approved gaming artwork catalog, unique image IDs, PNG validation and browser image cache integration.');
+const {catalog,validPNG}=await import('./ai-assets.mjs');assert.equal(catalog.length,6160);assert.equal(new Set(catalog.map(x=>x.id)).size,6160);assert(!validPNG(Buffer.from('not an image')));assert(html.includes('refreshAiArt'));console.log('PASS: approved gaming artwork catalog, unique image IDs, PNG validation and browser image cache integration.');
 
 assert(html.includes('AI artwork gallery'));assert(html.includes('hydrateAiArt'));assert(html.includes('setInterval(refreshAiArt,5000)'));console.log('PASS: artwork status link and item fallback hydration.');
+
+assert.equal(catalog.filter(x=>x.kind==='background').length,159);assert.equal(catalog.filter(x=>x.kind==='item').length,6001);for(const [world,c] of Object.entries(categories)){assert(catalog.some(x=>x.kind==='background'&&x.category===world));const names=new Set(catalog.filter(x=>x.kind==='item'&&x.worlds.includes(world)).map(x=>x.name));assert(c.items.every(x=>names.has(x[0])),world+' missing artwork job');}assert(html.includes('data-ai-scene'));assert(html.includes('assetBoard'));console.log('PASS: complete built-in catalog artwork coverage and 159 starter scene jobs.');
