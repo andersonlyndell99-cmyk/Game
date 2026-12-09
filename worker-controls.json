@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "paused": false,
+  "live": true,
+  "static": true,
+  "world": "",
+  "kind": "all",
+  "dailyLiveLimit": 120,
+  "dailyStaticLimit": 300
+}

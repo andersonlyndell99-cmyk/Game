@@ -4,6 +4,7 @@ import {createHash,timingSafeEqual,randomUUID} from 'node:crypto';
 import {catalog,validJPEG} from './ai-assets.mjs';
 import {categories} from './game.mjs';
 const base=path.join(process.cwd(),'.live-cache'),artBase=path.join(process.cwd(),'.ai-cache'),secret=process.env.DR_WORKER_KEY||'';
+let autoHeartbeat=0;
 const heartbeat=new Map(),starters=new Map(catalog.filter(x=>x.kind==='background').map(x=>[x.category,x])),approved=new Map(Object.entries(categories).map(([n,c])=>[n,new Map(c.items.map(x=>[x[0],x]))]));
 const digest=s=>createHash('sha256').update(s).digest('hex').slice(0,32);
 const file=id=>path.join(base,id+'.jpg');
@@ -27,9 +28,21 @@ export async function liveRoute(req,res,u,rooms){
  if(req.method==='GET'&&u.pathname==='/api/live/status'){
   if(!r||!r.players.some(p=>p.id===u.searchParams.get('id'))){reply(res,404,{error:'Room unavailable'});return true;}
   const jobs=liveJobs(r),available=[];for(const job of jobs)if(await exists(file(job.id)))available.push({signature:job.signature,id:job.id});
-  reply(res,200,{match:r.match,active:(heartbeat.get(code)||0)>Date.now()-1800000,ready:available,pending:jobs.length-available.length});return true;
+  reply(res,200,{match:r.match,active:Math.max(autoHeartbeat,heartbeat.get(code)||0)>Date.now()-120000,ready:available,pending:jobs.length-available.length});return true;
  }
  if(!authorized(req)){reply(res,401,{error:'Worker authentication required'});return true;}
+ if(req.method==='GET'&&u.pathname==='/api/live/auto-next'){
+  autoHeartbeat=Date.now();
+  const active=[...rooms.values()].filter(r=>r.phase!=='lobby'&&r.updated>Date.now()-1800000).sort((a,b)=>b.updated-a.updated).slice(0,20);
+  // Interleave rooms by purchase depth; never accept a prompt or arbitrary URL from a player.
+  const candidates=active.flatMap(r=>liveJobs(r).map(job=>({job,code:r.code,match:r.match}))).sort((a,b)=>a.job.depth-b.job.depth);
+  for(const x of candidates){let j=x.job;if(await exists(file(j.id)))continue;
+   if(j.previous&&!await exists(file(j.previous)))continue;
+   if(!j.previous&&!await starterReady(j.starter.id)){reply(res,200,{...x,job:{...j.starter,kind:'background'}});return true;}
+   reply(res,200,x);return true;
+  }
+  reply(res,200,{job:null,rooms:active.length});return true;
+ }
  if(!r){reply(res,404,{error:'Room not found; create an online room first'});return true;}
  heartbeat.set(code,Date.now());for(const [k,v] of heartbeat)if(v<Date.now()-1800000||!rooms.has(k))heartbeat.delete(k);
  const jobs=liveJobs(r);
